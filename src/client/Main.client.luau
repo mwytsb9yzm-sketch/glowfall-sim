@@ -10,111 +10,109 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local UIKit = require(script.Parent.UIKit)
 local ClientState = require(script.Parent.ClientState)
 local Cinematic = require(script.Parent.Cinematic)
+local Animator = require(script.Parent.Animator)
 
 local player = Players.LocalPlayer
+Animator.start()
 
 UIKit.setTheme({
-	Primary = Color3.fromRGB(255, 170, 70),
-	Accent = Color3.fromRGB(110, 210, 255),
-	Dark = Color3.fromRGB(28, 22, 44),
-	Panel = Color3.fromRGB(44, 34, 66),
+	Primary = Color3.fromRGB(255, 165, 60),
+	Accent = Color3.fromRGB(100, 205, 255),
+	Dark = Color3.fromRGB(30, 22, 46),
+	Panel = Color3.fromRGB(48, 34, 72),
 })
 
+local PET_ICONS = { ["Ember Fox"] = "\u{1F98A}", ["Frost Owl"] = "\u{1F989}", ["Moss Golem"] = "\u{1F5FF}", ["Aurora Drake"] = "\u{1F409}", ["Star Whale"] = "\u{1F40B}", ["Void Phoenix"] = "\u{1F525}" }
+
+local menu = UIKit.screen("Menus", 10)
 local hud = UIKit.screen("HUD", 5)
 
--- HUD -----------------------------------------------------------------------
-local coinsLabel = UIKit.pill(hud, "$", "gold", UDim2.fromOffset(20, 70), 220)
-local rebirthLabel = UIKit.pill(hud, "R", Color3.fromRGB(210, 120, 255), UDim2.fromOffset(20, 124), 160)
+local store -- forward-declared so the "+" button can open it
 
--- bag bar
-local bagFrame = UIKit.frame(hud, {
-	Size = UDim2.new(0, 360, 0, 34),
-	Position = UDim2.new(0.5, 0, 1, -24),
-	AnchorPoint = Vector2.new(0.5, 1),
-	BackgroundColor3 = UIKit.Theme.Dark,
-	BackgroundTransparency = 0.15,
-})
-UIKit.corner(bagFrame, 17)
-UIKit.stroke(bagFrame, UIKit.Theme.Accent, 3)
-local bagFill = UIKit.frame(bagFrame, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = UIKit.Theme.Accent })
-UIKit.corner(bagFill, 17)
-UIKit.gradient(bagFill, Color3.fromRGB(150, 235, 255), Color3.fromRGB(60, 160, 255), 0)
-local bagText = UIKit.label(bagFrame, "0 / 25", { Size = UDim2.new(1, -20, 0.8, 0), Position = UDim2.new(0, 10, 0.1, 0), ZIndex = 3 })
-local fullBanner = UIKit.label(hud, "BAG FULL! Sell at the Altar", {
-	Size = UDim2.new(0, 360, 0, 34),
-	Position = UDim2.new(0.5, 0, 1, -64),
+-- HUD ---------------------------------------------------------------------------
+local _, coinsCounter = UIKit.currency(hud, "\u{1FA99}", "gold", UDim2.fromOffset(34, 30), function()
+	store.open()
+end, 260)
+local _, rebirthCounter = UIKit.currency(hud, "\u{1F31F}", Color3.fromRGB(205, 120, 255), UDim2.fromOffset(34, 94), nil, 170)
+
+local bag = UIKit.bar(hud, "accent", UDim2.new(0.5, 0, 1, -28), UDim2.fromOffset(440, 46), Vector2.new(0.5, 1))
+local bagIcon = UIKit.frame(bag.Frame, { Size = UDim2.fromOffset(58, 58), Position = UDim2.new(0, -24, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = UIKit.Theme.Accent, ZIndex = 5 })
+UIKit.corner(bagIcon, 29)
+UIKit.stroke(bagIcon, UIKit.darker(UIKit.Theme.Accent, 0.55), 3)
+UIKit.label(bagIcon, "\u{1F392}", { Size = UDim2.fromScale(0.74, 0.74), Position = UDim2.fromScale(0.13, 0.13), ZIndex = 6, MaxText = 30 }, 0)
+
+local fullBanner = UIKit.label(hud, "\u{26A0}\u{FE0F} BAG FULL! Sell at the Altar", {
+	Size = UDim2.fromOffset(440, 34),
+	Position = UDim2.new(0.5, 0, 1, -86),
 	AnchorPoint = Vector2.new(0.5, 1),
 	TextColor3 = UIKit.Theme.Bad,
 	Visible = false,
-})
+	MaxText = 28,
+}, 3)
 
-local boostLabel = UIKit.label(hud, "", {
-	Size = UDim2.new(0, 220, 0, 28),
-	Position = UDim2.fromOffset(20, 178),
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = UIKit.Theme.Gold,
-	Visible = false,
-})
+local boostChip = UIKit.frame(hud, { Size = UDim2.fromOffset(240, 40), Position = UDim2.new(0.5, 0, 0, 24), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = UIKit.Theme.Gold, Visible = false })
+UIKit.corner(boostChip, 20)
+UIKit.stroke(boostChip, UIKit.darker(UIKit.Theme.Gold, 0.55), 3)
+local boostLabel = UIKit.label(boostChip, "", { Size = UDim2.new(1, -16, 0.8, 0), Position = UDim2.new(0, 8, 0.1, 0), MaxText = 24 })
 
 local function capacity(): number
 	if player:GetAttribute("Pass_InfiniteBag") then
 		return math.huge
 	end
-	local bag = Config.Bags[ClientState.get("Bag") or 1]
-	return bag and bag.Capacity or 25
+	local b = Config.Bags[ClientState.get("Bag") or 1]
+	return b and b.Capacity or 25
 end
 
 local function refreshBag()
 	local shards = ClientState.get("Shards") or 0
 	local cap = capacity()
 	if cap == math.huge then
-		bagText.Text = Format.short(shards) .. " / \u{221E}"
-		bagFill.Size = UDim2.fromScale(0.08, 1)
+		bag.set(0.1, Format.short(shards) .. "  /  \u{221E}")
 		fullBanner.Visible = false
 		return
 	end
 	local ratio = math.clamp(shards / cap, 0, 1)
-	bagText.Text = Format.short(shards) .. " / " .. Format.short(cap)
-	TweenService:Create(bagFill, TweenInfo.new(0.15), { Size = UDim2.fromScale(math.max(ratio, 0.04), 1) }):Play()
+	bag.set(ratio, Format.short(shards) .. "  /  " .. Format.short(cap))
 	fullBanner.Visible = ratio >= 1 and not player:GetAttribute("Pass_AutoSell")
+	bag.Fill.BackgroundColor3 = ratio >= 1 and UIKit.Theme.Bad or UIKit.Theme.Accent
 end
 
 ClientState.watch("Coins", function(v)
-	coinsLabel.Text = Format.short(v or 0)
+	coinsCounter.set(v or 0)
 end)
 ClientState.watch("Rebirths", function(v)
-	rebirthLabel.Text = tostring(v or 0)
+	rebirthCounter.set(v or 0, true)
 end)
 ClientState.watch("Shards", refreshBag)
 ClientState.watch("Bag", refreshBag)
-player:GetAttributeChangedSignal("Pass_InfiniteBag"):Connect(refreshBag)
 
 task.spawn(function()
 	while true do
 		local expiry = player:GetAttribute("Boost_Coins2x")
 		local left = expiry and (expiry - os.time()) or 0
-		boostLabel.Visible = left > 0
+		boostChip.Visible = left > 0
 		if left > 0 then
-			boostLabel.Text = "2x COINS  " .. Format.time(left)
+			boostLabel.Text = "\u{26A1} 2x COINS  " .. Format.time(left)
 		end
 		task.wait(1)
 	end
 end)
 
--- floating "+N" popups and pickup sound
+-- floating "+N" popups with rising pitch (juice)
 local popupHolder = UIKit.frame(hud, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
 local pitch = 1
 Net.event("Collected").OnClientEvent:Connect(function(amount)
 	pitch = math.min(pitch + 0.03, 1.6)
-	UIKit.sound("ping", 0.25, pitch)
-	local l = UIKit.label(popupHolder, "+" .. Format.short(amount), {
-		Size = UDim2.fromOffset(160, 40),
-		Position = UDim2.new(0.5 + math.random(-10, 10) / 100, 0, 0.62, 0),
+	UIKit.sound("ping", 0.22, pitch)
+	local l = UIKit.label(popupHolder, "+" .. Format.short(amount) .. " \u{2728}", {
+		Size = UDim2.fromOffset(200, 44),
+		Position = UDim2.new(0.5 + math.random(-12, 12) / 100, 0, 0.6, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		TextColor3 = UIKit.Theme.Accent,
-	})
-	TweenService:Create(l, TweenInfo.new(0.8, Enum.EasingStyle.Quad), { Position = l.Position - UDim2.fromScale(0, 0.12), TextTransparency = 1 }):Play()
-	task.delay(0.85, function()
+		MaxText = 34,
+	}, 3)
+	TweenService:Create(l, TweenInfo.new(0.9, Enum.EasingStyle.Quad), { Position = l.Position - UDim2.fromScale(0, 0.14), TextTransparency = 1 }):Play()
+	task.delay(0.95, function()
 		l:Destroy()
 	end)
 end)
@@ -139,19 +137,18 @@ local function refreshGates()
 		if gate then
 			local open = zones[i] == true
 			gate.CanCollide = not open
-			gate.Transparency = open and 0.85 or 0.1
+			gate.Transparency = open and 0.9 or 0.1
 			local prompt = gate:FindFirstChildOfClass("ProximityPrompt")
 			if prompt then
 				prompt.Enabled = not open
-				prompt.ObjectText = Config.Zones[i].Name .. " (" .. Format.short(Config.Zones[i].Cost) .. ")"
+				prompt.ObjectText = Config.Zones[i].Name .. " (" .. Format.short(Config.Zones[i].Cost) .. " coins)"
 			end
 		end
 	end
 end
 ClientState.watch("Zones", refreshGates)
 
--- Panels ----------------------------------------------------------------------
-local menu = UIKit.screen("Menus", 10)
+-- Panels ---------------------------------------------------------------------------
 local buyUpgrade = Net.func("BuyUpgrade")
 
 local function clear(frame: Instance)
@@ -162,8 +159,11 @@ local function clear(frame: Instance)
 	end
 end
 
--- Upgrades
-local upgrades = UIKit.panel(menu, "Upgrades", UDim2.fromOffset(620, 400), Vector2.new(280, 300))
+local function coins(): number
+	return ClientState.get("Coins") or 0
+end
+
+local upgrades = UIKit.panel(menu, "Upgrades", UDim2.fromOffset(700, 470), Vector2.new(290, 330), "\u{2B06}\u{FE0F}")
 local function rebuildUpgrades()
 	clear(upgrades.Content)
 	for order, kind in { "Bag", "Magnet" } do
@@ -172,29 +172,31 @@ local function rebuildUpgrades()
 		local nextItem = list[level + 1]
 		local current = list[level]
 		local stat = kind == "Bag" and ("Holds " .. Format.short(current.Capacity)) or ("Reach " .. current.Radius .. " studs")
+		local icon = kind == "Bag" and "\u{1F392}" or "\u{1F9F2}"
 		if nextItem then
 			local nextStat = kind == "Bag" and Format.short(nextItem.Capacity) or (nextItem.Radius .. " studs")
 			UIKit.card(upgrades.Content, {
 				Title = nextItem.Name,
-				Desc = current.Name .. " (" .. stat .. ")  \u{2192}  " .. nextStat,
-				Price = Format.short(nextItem.Cost) .. " coins",
+				Desc = stat .. "  \u{2192}  " .. nextStat,
+				Price = "\u{1FA99} " .. Format.short(nextItem.Cost),
 				Color = kind == "Bag" and "accent" or "primary",
+				Icon = icon,
 				Order = order,
+				State = coins() >= nextItem.Cost and "buy" or "locked",
 				OnBuy = function()
 					local ok, msg = buyUpgrade:InvokeServer(kind, level + 1)
-					UIKit.toast(msg, ok and "good" or "bad")
+					UIKit.toast(msg or "", ok and "good" or "bad")
 				end,
 			})
 		else
-			UIKit.card(upgrades.Content, { Title = current.Name, Desc = "Maxed out! " .. stat, Price = "MAX", Color = "good", Order = order, OnBuy = function() end })
+			UIKit.card(upgrades.Content, { Title = current.Name, Desc = "Maxed out! " .. stat, Price = "MAX", Color = "good", Icon = icon, Order = order, State = "maxed", OnBuy = function() end })
 		end
 	end
 end
 ClientState.watch("Bag", rebuildUpgrades)
 ClientState.watch("Magnet", rebuildUpgrades)
 
--- Pets
-local pets = UIKit.panel(menu, "Pet Shop", UDim2.fromOffset(660, 440), Vector2.new(190, 220))
+local pets = UIKit.panel(menu, "Pet Shop", UDim2.fromOffset(760, 500), Vector2.new(210, 260), "\u{1F43E}")
 local togglePet = Net.func("TogglePet")
 local function rebuildPets()
 	clear(pets.Content)
@@ -206,9 +208,11 @@ local function rebuildPets()
 		UIKit.card(pets.Content, {
 			Title = def.Name,
 			Desc = "x" .. def.Mult .. " coins",
-			Price = isEquipped and "Unequip" or (isOwned and "Equip" or Format.short(def.Cost)),
+			Price = isEquipped and "Unequip" or (isOwned and "Equip" or ("\u{1FA99} " .. Format.short(def.Cost))),
 			Color = def.Color,
+			Icon = PET_ICONS[def.Name],
 			Order = i,
+			State = isEquipped and "equipped" or (isOwned and "owned" or (coins() >= def.Cost and "buy" or "locked")),
 			OnBuy = function()
 				if isOwned then
 					local ok, msg = togglePet:InvokeServer(def.Name)
@@ -217,7 +221,7 @@ local function rebuildPets()
 					end
 				else
 					local ok, msg = buyUpgrade:InvokeServer("Pet", i)
-					UIKit.toast(msg, ok and "good" or "bad")
+					UIKit.toast(msg or "", ok and "good" or "bad")
 				end
 			end,
 		})
@@ -226,59 +230,42 @@ end
 ClientState.watch("OwnedPets", rebuildPets)
 ClientState.watch("EquippedPets", rebuildPets)
 
--- Rebirth
-local rebirth = UIKit.panel(menu, "Rebirth", UDim2.fromOffset(460, 330))
-local rebirthInfo = UIKit.label(rebirth.Content, "", { Size = UDim2.new(1, 0, 0, 140), Font = UIKit.Theme.BodyFont, TextWrapped = true })
-UIKit.button(rebirth.Content, "REBIRTH", Color3.fromRGB(210, 120, 255), function()
+local rebirth = UIKit.panel(menu, "Rebirth", UDim2.fromOffset(520, 380), nil, "\u{1F31F}")
+local rebirthInfo = UIKit.label(rebirth.Content, "", { Size = UDim2.new(1, 0, 0, 170), Font = UIKit.Theme.BodyFont, MaxText = 24, ZIndex = 12 })
+local rebirthButton = UIKit.button(rebirth.Content, "\u{1F31F} REBIRTH", Color3.fromRGB(205, 120, 255), function()
 	local ok, msg = Net.func("Rebirth"):InvokeServer()
-	UIKit.toast(msg, ok and "gold" or "bad")
+	UIKit.toast(msg or "", ok and "gold" or "bad")
 	if ok then
 		rebirth.close()
 	end
-end, { Size = UDim2.new(1, 0, 0, 64) })
+end, { Size = UDim2.new(1, -20, 0, 70), ZIndex = 12 }, 32)
 local function rebuildRebirth()
 	local r = ClientState.get("Rebirths") or 0
+	local cost = Config.rebirthCost(r)
 	rebirthInfo.Text = string.format(
-		"Reset your coins, bag, magnet and zones.\nKeep your pets and passes.\n\nCost: %s coins\nCoins: x%.1f  \u{2192}  x%.1f",
-		Format.short(Config.rebirthCost(r)),
+		"Reset coins, bag, magnet and zones.\nKeep your pets and passes.\n\nCost: %s coins\nCoins  x%.1f  \u{2192}  x%.1f",
+		Format.short(cost),
 		1 + r * Config.RebirthBonus,
 		1 + (r + 1) * Config.RebirthBonus
 	)
+	UIKit.setButtonColor(rebirthButton, coins() >= cost and Color3.fromRGB(205, 120, 255) or "disabled")
 end
 ClientState.watch("Rebirths", rebuildRebirth)
 
--- Store (Robux)
-local store = UIKit.panel(menu, "Store", UDim2.fromOffset(700, 460), Vector2.new(200, 210))
+store = UIKit.panel(menu, "Store", UDim2.fromOffset(800, 520), Vector2.new(220, 270), "\u{1F6D2}")
 local function rebuildStore()
-	clear(store.Content)
-	local order = 0
-	local function add(name: string, info, isPass: boolean)
-		order += 1
-		local owned = isPass and player:GetAttribute("Pass_" .. name)
-		UIKit.card(store.Content, {
-			Title = info.Title,
-			Desc = info.Desc,
-			Price = owned and "OWNED" or UIKit.robux(info.Price),
-			Color = info.Color,
-			Order = order,
-			OnBuy = function()
-				if isPass then
-					UIKit.promptPass(name)
-				else
-					UIKit.promptProduct(name)
-				end
-			end,
-		})
-	end
-	for _, name in { "Boost15", "Boost60" } do
-		add(name, Config.ProductInfo[name], false)
-	end
-	for _, name in { "VIP", "DoubleShards", "InfiniteBag", "AutoSell", "SwiftBoots" } do
-		add(name, Config.PassInfo[name], true)
-	end
-	for _, name in { "CoinsSmall", "CoinsMedium", "CoinsLarge" } do
-		add(name, Config.ProductInfo[name], false)
-	end
+	UIKit.storeCards(store.Content, {
+		{ kind = "product", name = "Boost60", icon = "\u{26A1}", badge = "BEST" },
+		{ kind = "product", name = "Boost15", icon = "\u{26A1}" },
+		{ kind = "pass", name = "VIP", icon = "\u{1F451}", badge = "POPULAR" },
+		{ kind = "pass", name = "DoubleShards", icon = "\u{1F48E}" },
+		{ kind = "pass", name = "InfiniteBag", icon = "\u{267E}\u{FE0F}" },
+		{ kind = "pass", name = "AutoSell", icon = "\u{1F916}" },
+		{ kind = "pass", name = "SwiftBoots", icon = "\u{1F45F}" },
+		{ kind = "product", name = "CoinsSmall", icon = "\u{1FA99}" },
+		{ kind = "product", name = "CoinsMedium", icon = "\u{1F4B0}" },
+		{ kind = "product", name = "CoinsLarge", icon = "\u{1F3E6}", badge = "VALUE" },
+	})
 end
 rebuildStore()
 player.AttributeChanged:Connect(function(attr)
@@ -287,24 +274,40 @@ player.AttributeChanged:Connect(function(attr)
 		refreshBag()
 	end
 end)
+-- affordability colours follow your coins (throttled)
+local dirty = false
+ClientState.watch("Coins", function()
+	if dirty then
+		return
+	end
+	dirty = true
+	task.delay(0.5, function()
+		dirty = false
+		rebuildUpgrades()
+		rebuildPets()
+		rebuildRebirth()
+	end)
+end)
 
 local panels = { Upgrades = upgrades, Pets = pets, Rebirth = rebirth, Store = store }
 
--- Menu buttons (left side)
-local buttons = {
-	{ "Upgrades", "primary" },
-	{ "Pets", "accent" },
-	{ "Rebirth", Color3.fromRGB(210, 120, 255) },
-	{ "Store", "gold" },
+-- Side menu tiles (2 columns)
+local tiles = {
+	{ "\u{2B06}\u{FE0F}", "Upgrades", "primary", upgrades },
+	{ "\u{1F43E}", "Pets", "accent", pets },
+	{ "\u{1F31F}", "Rebirth", Color3.fromRGB(205, 120, 255), rebirth },
+	{ "\u{1F6D2}", "Store", "gold", store },
 }
-for i, b in buttons do
-	UIKit.menuButton(menu, b[1], b[2], UDim2.new(0, 20, 0.36, (i - 1) * 60), function()
-		panels[b[1]].toggle()
+for i, t in tiles do
+	local col = (i - 1) % 2
+	local row = math.floor((i - 1) / 2)
+	UIKit.tile(menu, t[1], t[2], t[3], UDim2.new(0, 30 + col * 98, 0.36, row * 100), function()
+		t[4].toggle()
 	end)
 end
-UIKit.menuButton(menu, "Daily", "good", UDim2.new(0, 20, 0.36, #buttons * 60), function()
+UIKit.tile(menu, "\u{1F381}", "Daily", "good", UDim2.new(0, 30, 0.36, 200), function()
 	local ok, msg = Net.func("ClaimDaily"):InvokeServer()
-	UIKit.toast(msg, ok and "gold" or "bad")
+	UIKit.toast(msg or "", ok and "gold" or "bad")
 end)
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
@@ -314,21 +317,25 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	end
 end)
 
--- Limited-time Starter Pack banner (first 48 hours) -----------------------------
+-- Limited-time Starter Pack offer (first 48 hours) ------------------------------------
 local starter = UIKit.frame(menu, {
-	Size = UDim2.fromOffset(300, 92),
-	Position = UDim2.new(1, -20, 0, 70),
+	Size = UDim2.fromOffset(300, 150),
+	Position = UDim2.new(1, -30, 0, 30),
 	AnchorPoint = Vector2.new(1, 0),
 	BackgroundColor3 = UIKit.Theme.Dark,
 	Visible = false,
+	ZIndex = 2,
 })
-UIKit.corner(starter, 16)
+UIKit.corner(starter, 18)
 UIKit.stroke(starter, UIKit.Theme.Accent, 3)
-UIKit.label(starter, "STARTER PACK  -  LIMITED TIME", { Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 6), TextColor3 = UIKit.Theme.Accent })
-local starterTimer = UIKit.label(starter, "", { Size = UDim2.new(0.5, -12, 0, 22), Position = UDim2.fromOffset(8, 40), Font = UIKit.Theme.BodyFont })
+UIKit.gradient(starter, UIKit.Theme.Dark:Lerp(UIKit.Theme.Accent, 0.3), UIKit.Theme.Dark)
+UIKit.shadow(starter, 18, 5)
+UIKit.label(starter, "\u{1F381} STARTER PACK", { Size = UDim2.new(1, -16, 0, 30), Position = UDim2.fromOffset(8, 8), TextColor3 = UIKit.Theme.Accent, ZIndex = 3, MaxText = 28 })
+UIKit.label(starter, "Frost Owl pet + 30 min 2x + 5,000 coins", { Size = UDim2.new(1, -16, 0, 34), Position = UDim2.fromOffset(8, 40), Font = UIKit.Theme.BodyFont, TextWrapped = true, ZIndex = 3, MaxText = 16 }, 1)
+local starterTimer = UIKit.label(starter, "", { Size = UDim2.new(0.45, -8, 0, 26), Position = UDim2.fromOffset(8, 104), Font = UIKit.Theme.BodyFont, TextColor3 = UIKit.Theme.Gold, ZIndex = 3, MaxText = 18 })
 UIKit.button(starter, UIKit.robux(Config.ProductInfo.StarterPack.Price), "accent", function()
 	UIKit.promptProduct("StarterPack")
-end, { Size = UDim2.new(0.5, -8, 0, 40), Position = UDim2.new(0.5, 0, 0, 40) })
+end, { Size = UDim2.new(0.55, -8, 0, 44), Position = UDim2.new(0.45, 0, 0, 94), ZIndex = 3 }, 22)
 task.spawn(function()
 	ClientState.waitLoaded()
 	while true do
@@ -337,13 +344,13 @@ task.spawn(function()
 		local show = first > 0 and left > 0 and not ClientState.get("StarterPackBought")
 		starter.Visible = show
 		if show then
-			starterTimer.Text = "Ends in " .. Format.time(left)
+			starterTimer.Text = "\u{23F3} " .. Format.time(left)
 		end
 		task.wait(1)
 	end
 end)
 
--- Intro + colour grading ------------------------------------------------------------
+-- Intro + colour grading ------------------------------------------------------------------
 Cinematic.startZoneGrading()
 task.spawn(function()
 	ClientState.waitLoaded()

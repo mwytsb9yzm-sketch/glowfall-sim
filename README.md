@@ -60,3 +60,10 @@ Lighting Technology is set to **Future** in the place file. Each zone's colour g
 - `src/server/MonetizationService.luau` handles game passes, developer products (with safe receipt processing) and timed boosts.
 - `src/server/MapKit.luau` and `LightingKit.luau` hold the world-building and lighting helpers.
 - `src/client/` has the HUD, shops, intro cinematic (`Cinematic.luau`) and UI kit (`UIKit.luau`).
+
+## v2 changes (graphics, UI and performance overhaul)
+
+- Lights cut from 129 to 40, shadow-casting lights from 69 to 1 (one hero light on the altar); small/neon parts no longer cast shadows.
+- Terrain grass meadow, fireflies, god-ray beams over the Sell Altar, highlighted shop stands, fuller trees.
+- Brand-new UI: animated coin and rebirth counters with a + store shortcut, bag bar with full warning, emoji tile menu, store cards with BEST/POPULAR badges, greyed-out items you can't afford yet, responsive scaling for phones.
+- Simulated headlessly against a mock Roblox engine: zero script errors, every button pressed, every game pass and product purchase checked (including duplicate receipts).

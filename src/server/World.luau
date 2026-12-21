@@ -22,14 +22,15 @@ end
 local function tree(pos: Vector3, leaf: Color3, scale: number)
 	local m = MapKit.model("Tree")
 	MapKit.part({ Size = Vector3.new(1.6, 9, 1.6) * scale, Position = pos + Vector3.new(0, 4.5 * scale, 0), Color = Color3.fromRGB(105, 70, 50), Material = Enum.Material.Wood, Parent = m })
-	for i = 1, 3 do
-		local offset = Vector3.new(rng:NextNumber(-2, 2), 9 + i * 1.6, rng:NextNumber(-2, 2)) * scale
+	for i = 1, 4 do
+		local offset = Vector3.new(rng:NextNumber(-2.4, 2.4), 8.5 + i * 1.5, rng:NextNumber(-2.4, 2.4)) * scale
 		MapKit.part({
 			Shape = Enum.PartType.Ball,
-			Size = Vector3.one * (7 - i) * scale,
+			Size = Vector3.one * (7.5 - i * 1.1) * scale,
 			Position = pos + offset,
-			Color = leaf:Lerp(Color3.fromRGB(255, 200, 120), i * 0.08),
-			Material = Enum.Material.Grass,
+			Color = leaf:Lerp(Color3.fromRGB(255, 210, 130), i * 0.07),
+			Material = Enum.Material.LeafyGrass,
+			CastShadow = i <= 2,
 			Parent = m,
 		})
 	end
@@ -37,7 +38,8 @@ end
 
 local function lantern(pos: Vector3, color: Color3)
 	MapKit.part({ Size = Vector3.new(0.6, 8, 0.6), Position = pos + Vector3.new(0, 4, 0), Color = Color3.fromRGB(40, 35, 45), Material = Enum.Material.Metal })
-	local bulb = MapKit.neon({ Size = Vector3.new(1.4, 1.8, 1.4), Position = pos + Vector3.new(0, 8.6, 0), Color = color }, 2, 18)
+	local bulb = MapKit.neon({ Size = Vector3.new(1.4, 1.8, 1.4), Position = pos + Vector3.new(0, 8.6, 0), Color = color }, 1.4, 16)
+	MapKit.part({ Size = Vector3.new(2, 0.4, 2), Position = pos + Vector3.new(0, 9.7, 0), Color = Color3.fromRGB(40, 35, 45), Material = Enum.Material.Metal })
 	bulb.CastShadow = false
 end
 
@@ -50,7 +52,7 @@ local function crystal(pos: Vector3, color: Color3, height: number)
 				* CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6), rng:NextNumber(-0.4, 0.4)),
 			Color = color,
 			Transparency = 0.15,
-		}, i == 1 and 2.5 or 0, 20)
+		}, (i == 1 and rng:NextNumber() < 0.5) and 2.2 or 0, 18)
 		p.CastShadow = false
 	end
 end
@@ -91,17 +93,25 @@ local function stand(pos: Vector3, title: string, color: Color3, panel: string, 
 	prompt.RequiresLineOfSight = false
 	prompt:SetAttribute("Panel", panel)
 	prompt.Parent = counter
+	MapKit.highlight(counter, color, 0.9)
 	return m
 end
 
 local function buildMeadow(c: number)
 	local col = Config.Zones[1].Color
-	MapKit.part({ Size = Vector3.new(HALF * 2 + 10, 4, HALF * 2 + 10), Position = Vector3.new(0, -2, c), Color = Color3.fromRGB(120, 160, 70), Material = Enum.Material.Grass })
+	MapKit.part({ Size = Vector3.new(HALF * 2 + 10, 4, HALF * 2 + 10), Position = Vector3.new(0, -2.2, c), Color = Color3.fromRGB(110, 150, 60), Material = Enum.Material.Grass })
+	-- real terrain grass on top (blades + soft edges read far better than a flat part)
+	pcall(function()
+		local terrain = workspace.Terrain
+		terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(128, 160, 72))
+		terrain:FillBlock(CFrame.new(0, -1, c), Vector3.new(HALF * 2 + 8, 2, HALF * 2 + 8), Enum.Material.Grass)
+	end)
+	MapKit.motes(Vector3.new(0, 6, c), Vector3.new(HALF * 2, 8, HALF * 2), Color3.fromRGB(255, 230, 140), 18)
 	-- winding path
 	for i = 0, 10 do
 		MapKit.part({ Size = Vector3.new(9, 0.2, 12), Position = Vector3.new(math.sin(i * 0.7) * 6, 0.1, c - HALF + i * 11), Rotation = Vector3.new(0, math.deg(math.cos(i * 0.7) * 0.4), 0), Color = Color3.fromRGB(190, 160, 120), Material = Enum.Material.Cobblestone })
 	end
-	for _ = 1, 22 do
+	for _ = 1, 16 do
 		local x = rng:NextNumber(-HALF + 3, HALF - 3)
 		local z = c + rng:NextNumber(-HALF + 3, HALF - 3)
 		if math.abs(x) > 14 then
@@ -171,7 +181,7 @@ local function buildPeak(c: number)
 				Color = bandColor,
 				Transparency = 0.55,
 				CanCollide = false,
-			}, i % 4 == 0 and 1 or 0, 60)
+			}, 0)
 			p.CastShadow = false
 		end
 	end
@@ -195,7 +205,7 @@ local function buildRift(c: number)
 		if math.abs(pos.X) > 70 or pos.Y > 45 then
 			local s = rng:NextNumber(10, 24)
 			MapKit.part({ Shape = Enum.PartType.Ball, Size = Vector3.new(s, s * 0.7, s), Position = pos, Color = Color3.fromRGB(70, 50, 90), Material = Enum.Material.Rock, CanCollide = false })
-			MapKit.neon({ Size = Vector3.new(s * 0.6, 0.5, s * 0.6), Position = pos - Vector3.new(0, s * 0.33, 0), Color = col, CanCollide = false }, 2, 30)
+			MapKit.neon({ Size = Vector3.new(s * 0.6, 0.5, s * 0.6), Position = pos - Vector3.new(0, s * 0.33, 0), Color = col, CanCollide = false }, 0)
 		end
 	end
 	-- a ringed planet: the big focal shape on the horizon
@@ -242,8 +252,8 @@ function World.build()
 				Position = Vector3.new(0, -100, 0),
 				Parent = folder,
 			})
-			if n % 3 == 0 then
-				MapKit.light(orb, "Point", col, 1, 8, { Shadows = false })
+			if n % 9 == 0 then
+				MapKit.particles(orb, col, 2, { Lifetime = NumberRange.new(0.6, 1), Speed = NumberRange.new(0.5, 1) })
 			end
 			table.insert(orbs, orb)
 		end
@@ -301,13 +311,21 @@ function World.build()
 	local altarBase = MapKit.part({ ClassName = "Part", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 18, 18), Position = Vector3.new(0, 1.5, -12), Rotation = Vector3.new(0, 0, 90), Color = Color3.fromRGB(235, 220, 200), Material = Enum.Material.Marble })
 	MapKit.neon({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 18.6, 18.6), Position = Vector3.new(0, 3.1, -12), Rotation = Vector3.new(0, 0, 90), Color = Color3.fromRGB(255, 200, 110) }, 0)
 	local altar = MapKit.part({ Name = "SellAltar", Size = Vector3.new(20, 8, 20), Position = Vector3.new(0, 3, -12), Transparency = 1, CanCollide = false })
-	local gem = MapKit.neon({ Size = Vector3.new(4, 7, 4), Position = Vector3.new(0, 10, -12), Rotation = Vector3.new(45, 0, 45), Color = Color3.fromRGB(255, 210, 120), CanCollide = false }, 4, 40)
+	local gem = MapKit.neon({ Size = Vector3.new(4, 7, 4), Position = Vector3.new(0, 10, -12), Rotation = Vector3.new(45, 0, 45), Color = Color3.fromRGB(255, 210, 120), CanCollide = false }, 3, 36)
+	local gemLight = gem:FindFirstChildOfClass("PointLight")
+	if gemLight then
+		gemLight.Shadows = true -- the one hero light that casts shadows
+	end
+	for k = 0, 3 do
+		local a = k / 4 * math.pi * 2 + 0.4
+		MapKit.beam(Vector3.new(math.cos(a) * 3, 60, -12 + math.sin(a) * 3), Vector3.new(math.cos(a) * 1.5, 4, -12 + math.sin(a) * 1.5), Color3.fromRGB(255, 220, 150), 6, 0.7)
+	end
 	MapKit.spinner(gem, Vector3.new(0, 0.8, 0))
 	MapKit.particles(gem, Color3.fromRGB(255, 220, 140), 20)
 	MapKit.billboard(altarBase, "SELL ALTAR\nstep on to sell", Color3.fromRGB(255, 220, 140), Vector2.new(10, 3), 12)
 	-- rim lights around the altar (three-point setup for the hero object)
-	for k = 0, 2 do
-		local a = k / 3 * math.pi * 2
+	for k = 0, 1 do
+		local a = k / 2 * math.pi * 2
 		local holder = MapKit.part({ Size = Vector3.one, Position = Vector3.new(math.cos(a) * 14, 1, -12 + math.sin(a) * 14), Transparency = 1, CanCollide = false })
 		MapKit.light(holder, "Spot", k == 0 and Color3.fromRGB(255, 190, 120) or Color3.fromRGB(170, 130, 255), 3, 30, { Face = Enum.NormalId.Top, Angle = 50 })
 	end
