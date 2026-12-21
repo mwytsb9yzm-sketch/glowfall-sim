@@ -99,4 +99,11 @@ Config.Rewards = {
 	Daily = nil -- Glowfall has its own daily chest,
 }
 
+-- Redeem codes (Settings > code box). Codes are case-insensitive, one use per player.
+-- Add new ones for updates/milestones and post them on your group/socials.
+Config.Codes = { LAUNCH = 1000, GLOW = 500 }
+
+-- Badge IDs from the Creator Dashboard (Associated Items > Badges). 0 = not created yet (skipped).
+Config.Badges = { Welcome = 0, FirstSell = 0, FirstRebirth = 0, CrystalCaves = 0 }
+
 return Config

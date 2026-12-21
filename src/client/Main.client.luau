@@ -13,6 +13,7 @@ local Cinematic = require(script.Parent.Cinematic)
 local Animator = require(script.Parent.Animator)
 local RewardsUI = require(script.Parent.RewardsUI)
 local Guide = require(script.Parent.Guide)
+local SettingsUI = require(script.Parent.SettingsUI)
 
 local player = Players.LocalPlayer
 Animator.start()
@@ -313,6 +314,7 @@ UIKit.tile(menu, "\u{1F381}", "Daily", "good", UDim2.new(0, 30, 0.36, 200), func
 	UIKit.toast(msg or "", ok and "gold" or "bad")
 end)
 
+SettingsUI.start(menu)
 RewardsUI.start(menu, UDim2.new(0, 128, 0.36, 200), "\u{1FA99}")
 
 -- Guide path: to the Sell Altar when the bag is full, else to the next gate you can afford
@@ -350,7 +352,7 @@ end)
 -- Limited-time Starter Pack offer (first 48 hours) ------------------------------------
 local starter = UIKit.frame(menu, {
 	Size = UDim2.fromOffset(300, 150),
-	Position = UDim2.new(1, -30, 0, 30),
+	Position = UDim2.new(1, -30, 0, 100),
 	AnchorPoint = Vector2.new(1, 0),
 	BackgroundColor3 = UIKit.Theme.Dark,
 	Visible = false,

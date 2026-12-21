@@ -11,6 +11,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(Server.DataService)
 local Monetization = require(Server.MonetizationService)
 local Rewards = require(Server.RewardsService)
+local Launch = require(Server.LaunchService)
 local MapKit = require(Server.MapKit)
 local LightingKit = require(Server.LightingKit)
 local World = require(Server.World)
@@ -40,7 +41,7 @@ LightingKit.apply({
 local world = World.build()
 
 -- 3. Data ------------------------------------------------------------------
-local template = Rewards.ExtendTemplate(Monetization.ExtendTemplate({
+local template = Launch.ExtendTemplate(Rewards.ExtendTemplate(Monetization.ExtendTemplate({
 	Coins = 0,
 	Shards = 0,
 	Rebirths = 0,
@@ -54,7 +55,7 @@ local template = Rewards.ExtendTemplate(Monetization.ExtendTemplate({
 	DailyStreak = 0,
 	LastDailyDay = 0,
 	FirstJoin = 0,
-}))
+})))
 DataService.Init(Config.DataStore, template, { "Coins", "Rebirths" })
 
 local collectRemote = Net.event("Collected")
@@ -104,6 +105,9 @@ local function sell(player: Player)
 		DataService.Set(player, "PeakSale", earned)
 	end
 	soldRemote:FireClient(player, earned)
+	Launch.funnel(player, 3, "First sell")
+	Launch.badge(player, "FirstSell")
+	Launch.economy(player, true, earned, "Gameplay", "Sell")
 end
 
 local function applyWalkSpeed(player: Player)
@@ -385,6 +389,11 @@ for i, gate in world.Gates do
 		data.Zones[i] = true
 		DataService.Touch(player, "Zones")
 		Net.event("Toast"):FireClient(player, "Unlocked " .. Config.Zones[i].Name .. "!", "gold")
+		Launch.economy(player, false, cost, "Shop", "Zone" .. i)
+		if i == 2 then
+			Launch.badge(player, "CrystalCaves")
+			Launch.funnel(player, 5, "Unlocked Crystal Caves")
+		end
 	end)
 end
 
@@ -404,6 +413,8 @@ Net.func("BuyUpgrade").OnServerInvoke = function(player, kind: string, index: nu
 			return false, "Not enough coins"
 		end
 		DataService.Increment(player, "Coins", -item.Cost)
+		Launch.economy(player, false, item.Cost, "Shop", kind .. index)
+		Launch.funnel(player, 4, "First upgrade")
 		DataService.Set(player, kind, index)
 		return true, "Bought " .. item.Name
 	elseif kind == "Pet" then
@@ -418,6 +429,7 @@ Net.func("BuyUpgrade").OnServerInvoke = function(player, kind: string, index: nu
 			return false, "Not enough coins"
 		end
 		DataService.Increment(player, "Coins", -def.Cost)
+		Launch.economy(player, false, def.Cost, "Shop", "Pet_" .. def.Name)
 		data.OwnedPets[def.Name] = true
 		DataService.Touch(player, "OwnedPets")
 		if #data.EquippedPets < Config.MaxEquippedPets then
@@ -464,6 +476,8 @@ Net.func("Rebirth").OnServerInvoke = function(player)
 	data.Zones = { true }
 	DataService.Touch(player, "Zones")
 	DataService.Increment(player, "Rebirths", 1)
+	Launch.badge(player, "FirstRebirth")
+	Launch.funnel(player, 6, "First rebirth")
 	if player.Character then
 		player:LoadCharacter()
 	end
@@ -531,4 +545,5 @@ end
 
 Monetization.Init(Config)
 Rewards.Init(Config)
+Launch.Init(Config)
 print("[Glowfall] Server ready")
