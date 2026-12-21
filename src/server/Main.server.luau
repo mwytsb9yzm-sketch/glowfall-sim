@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(Server.DataService)
 local Monetization = require(Server.MonetizationService)
+local Rewards = require(Server.RewardsService)
 local MapKit = require(Server.MapKit)
 local LightingKit = require(Server.LightingKit)
 local World = require(Server.World)
@@ -39,7 +40,7 @@ LightingKit.apply({
 local world = World.build()
 
 -- 3. Data ------------------------------------------------------------------
-local template = Monetization.ExtendTemplate({
+local template = Rewards.ExtendTemplate(Monetization.ExtendTemplate({
 	Coins = 0,
 	Shards = 0,
 	Rebirths = 0,
@@ -53,7 +54,7 @@ local template = Monetization.ExtendTemplate({
 	DailyStreak = 0,
 	LastDailyDay = 0,
 	FirstJoin = 0,
-})
+}))
 DataService.Init(Config.DataStore, template, { "Coins", "Rebirths" })
 
 local collectRemote = Net.event("Collected")
@@ -143,12 +144,63 @@ local function buildPet(def, index: number, root: BasePart, player: Player): Bas
 		w.Parent = p
 		p.Parent = body
 	end
-	attachPiece(Vector3.new(0.35, 0.5, 0.2), CFrame.new(-0.45, 0.25, -1.0), Color3.new(1, 1, 1), Enum.Material.Neon)
-	attachPiece(Vector3.new(0.35, 0.5, 0.2), CFrame.new(0.45, 0.25, -1.0), Color3.new(1, 1, 1), Enum.Material.Neon)
-	attachPiece(Vector3.new(0.6, 0.8, 0.4), CFrame.new(-0.6, 1.1, 0) * CFrame.Angles(0, 0, 0.3), def.Color:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.SmoothPlastic)
-	attachPiece(Vector3.new(0.6, 0.8, 0.4), CFrame.new(0.6, 1.1, 0) * CFrame.Angles(0, 0, -0.3), def.Color:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.SmoothPlastic)
+	local dark = def.Color:Lerp(Color3.new(0, 0, 0), 0.25)
+	local light = def.Color:Lerp(Color3.new(1, 1, 1), 0.45)
+	local Neon, Plastic = Enum.Material.Neon, Enum.Material.SmoothPlastic
+	-- eyes (big, bright, cute: the face is what players look at)
+	for _, x in { -0.45, 0.45 } do
+		attachPiece(Vector3.new(0.42, 0.55, 0.2), CFrame.new(x, 0.25, -1.02), Color3.new(1, 1, 1), Neon)
+		attachPiece(Vector3.new(0.2, 0.28, 0.1), CFrame.new(x, 0.2, -1.12), Color3.fromRGB(20, 20, 30), Plastic)
+	end
+	-- each pet gets its own silhouette so players can recognise them at a glance
+	local name = def.Name
+	if name == "Ember Fox" then
+		for _, x in { -0.6, 0.6 } do
+			attachPiece(Vector3.new(0.5, 0.9, 0.3), CFrame.new(x, 1.2, 0) * CFrame.Angles(0, 0, x > 0 and -0.25 or 0.25), dark, Plastic)
+		end
+		attachPiece(Vector3.new(0.7, 0.7, 1.8), CFrame.new(0, 0.2, 1.5) * CFrame.Angles(0.5, 0, 0), def.Color, Plastic)
+		attachPiece(Vector3.new(0.5, 0.5, 0.5), CFrame.new(0, 0.75, 2.25), Color3.fromRGB(255, 240, 220), Plastic)
+	elseif name == "Frost Owl" then
+		for _, x in { -1, 1 } do
+			attachPiece(Vector3.new(0.25, 1.3, 1.5), CFrame.new(x * 1.15, 0, 0.1) * CFrame.Angles(0, 0, x * 0.25), light, Plastic)
+		end
+		attachPiece(Vector3.new(0.3, 0.3, 0.4), CFrame.new(0, -0.15, -1.15), Color3.fromRGB(255, 190, 80), Plastic)
+		for _, x in { -0.55, 0.55 } do
+			attachPiece(Vector3.new(0.3, 0.6, 0.3), CFrame.new(x, 1.15, -0.2) * CFrame.Angles(0, 0, x > 0 and -0.4 or 0.4), dark, Plastic)
+		end
+	elseif name == "Moss Golem" then
+		for i, o in { Vector3.new(-0.8, 0.9, 0.2), Vector3.new(0.7, 1, 0.4), Vector3.new(0, 1.15, 0.6), Vector3.new(-0.9, -0.4, 0.6) } do
+			attachPiece(Vector3.new(0.8, 0.7, 0.8), CFrame.new(o) * CFrame.Angles(i, i * 2, 0), i % 2 == 0 and Color3.fromRGB(110, 170, 80) or Color3.fromRGB(120, 115, 110), i % 2 == 0 and Enum.Material.Grass or Enum.Material.Slate)
+		end
+	elseif name == "Aurora Drake" then
+		for _, x in { -0.5, 0.5 } do
+			attachPiece(Vector3.new(0.25, 0.9, 0.25), CFrame.new(x, 1.25, 0.1) * CFrame.Angles(-0.4, 0, x > 0 and -0.3 or 0.3), Color3.fromRGB(250, 245, 230), Plastic)
+			attachPiece(Vector3.new(0.15, 1.4, 1.6), CFrame.new(x * 2.3, 0.4, 0.4) * CFrame.Angles(0, 0, x > 0 and -0.6 or 0.6), light, Neon)
+		end
+		attachPiece(Vector3.new(0.5, 0.5, 1.6), CFrame.new(0, -0.2, 1.6) * CFrame.Angles(-0.3, 0, 0), dark, Plastic)
+	elseif name == "Star Whale" then
+		attachPiece(Vector3.new(0.2, 0.8, 1), CFrame.new(0, 1.15, 0.4) * CFrame.Angles(-0.4, 0, 0), dark, Plastic)
+		attachPiece(Vector3.new(1.8, 0.2, 0.8), CFrame.new(0, 0.2, 1.6), dark, Plastic)
+		for i = 1, 3 do
+			attachPiece(Vector3.new(0.25, 0.25, 0.25), CFrame.new((i - 2) * 0.5, 0.9 - math.abs(i - 2) * 0.15, -0.6), Color3.fromRGB(255, 250, 200), Neon)
+		end
+	elseif name == "Void Phoenix" then
+		for _, x in { -1, 1 } do
+			for k = 0, 2 do
+				attachPiece(Vector3.new(0.18, 0.5, 1.5 - k * 0.3), CFrame.new(x * (1.4 + k * 0.5), 0.5 + k * 0.35, 0.3 + k * 0.2) * CFrame.Angles(0, 0, x * (-0.5 - k * 0.2)), k == 0 and def.Color or Color3.fromRGB(255, 150, 60), Neon)
+			end
+		end
+		attachPiece(Vector3.new(0.3, 0.9, 0.3), CFrame.new(0, 1.3, 0) * CFrame.Angles(-0.4, 0, 0), Color3.fromRGB(255, 200, 90), Neon)
+	else
+		for _, x in { -0.6, 0.6 } do
+			attachPiece(Vector3.new(0.6, 0.8, 0.4), CFrame.new(x, 1.1, 0) * CFrame.Angles(0, 0, x > 0 and -0.3 or 0.3), dark, Plastic)
+		end
+	end
 
-	MapKit.light(body, "Point", def.Color, 1.2, 8)
+	-- only the rarest pets carry a real light (lights are the costly part)
+	if def.Mult >= 2.5 then
+		MapKit.light(body, "Point", def.Color, 1.2, 8)
+	end
 	MapKit.particles(body, def.Color, 4, { Lifetime = NumberRange.new(0.6, 1.2), Speed = NumberRange.new(0.5, 1) })
 
 	local a0 = Instance.new("Attachment")
@@ -478,4 +530,5 @@ Monetization.ProductHandlers.StarterPack = function(player)
 end
 
 Monetization.Init(Config)
+Rewards.Init(Config)
 print("[Glowfall] Server ready")

@@ -67,3 +67,12 @@ Lighting Technology is set to **Future** in the place file. Each zone's colour g
 - Terrain grass meadow, fireflies, god-ray beams over the Sell Altar, highlighted shop stands, fuller trees.
 - Brand-new UI: animated coin and rebirth counters with a + store shortcut, bag bar with full warning, emoji tile menu, store cards with BEST/POPULAR badges, greyed-out items you can't afford yet, responsive scaling for phones.
 - Simulated headlessly against a mock Roblox engine: zero script errors, every button pressed, every game pass and product purchase checked (including duplicate receipts).
+
+## v3 changes (retention + polish)
+
+- Free **Gifts** menu: playtime gifts unlock after 2 to 40 minutes in a session, with a red badge on the tile when one is ready. Claims are checked on the server, so they can't be cheated.
+- Keeps Glowfall's own daily chest (no duplicate calendar).
+- Every pet now has its own look: fox tail and ears, owl wings and beak, mossy rocks for the golem, drake horns and glowing wings, whale fin and star spots, phoenix fire wings. Only the two rarest pets carry a light.
+- Confetti burst on big wins (finishing, escaping, surviving, rebirthing).
+- Reward amounts live in `Config.Rewards` (src/shared/Config.luau). Keep them well below your Robux packs.
+- Re-tested in the headless simulator: zero script errors; gifts can't be claimed early, twice, or with bad input; the daily reward only works once per day.

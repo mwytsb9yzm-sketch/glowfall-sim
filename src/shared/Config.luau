@@ -91,4 +91,12 @@ end
 
 Config.DailyRewards = { 250, 500, 1000, 2000, 4000, 7500, 15000 }
 
+-- Free rewards (RewardsService): playtime gifts this session + 7-day login streak.
+-- Keep these well below the Robux packs so paying still feels worth it.
+Config.Rewards = {
+	Currency = "Coins",
+	Playtime = { { Minutes = 2, Amount = 300 }, { Minutes = 5, Amount = 800 }, { Minutes = 10, Boost = "Coins2x", Seconds = 300 }, { Minutes = 15, Amount = 2000 }, { Minutes = 25, Amount = 5000 }, { Minutes = 40, Boost = "Coins2x", Seconds = 900 } },
+	Daily = nil -- Glowfall has its own daily chest,
+}
+
 return Config

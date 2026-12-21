@@ -11,6 +11,8 @@ local UIKit = require(script.Parent.UIKit)
 local ClientState = require(script.Parent.ClientState)
 local Cinematic = require(script.Parent.Cinematic)
 local Animator = require(script.Parent.Animator)
+local RewardsUI = require(script.Parent.RewardsUI)
+local Guide = require(script.Parent.Guide)
 
 local player = Players.LocalPlayer
 Animator.start()
@@ -236,6 +238,7 @@ local rebirthButton = UIKit.button(rebirth.Content, "\u{1F31F} REBIRTH", Color3.
 	local ok, msg = Net.func("Rebirth"):InvokeServer()
 	UIKit.toast(msg or "", ok and "gold" or "bad")
 	if ok then
+		UIKit.confetti(80)
 		rebirth.close()
 	end
 end, { Size = UDim2.new(1, -20, 0, 70), ZIndex = 12 }, 32)
@@ -308,6 +311,33 @@ end
 UIKit.tile(menu, "\u{1F381}", "Daily", "good", UDim2.new(0, 30, 0.36, 200), function()
 	local ok, msg = Net.func("ClaimDaily"):InvokeServer()
 	UIKit.toast(msg or "", ok and "gold" or "bad")
+end)
+
+RewardsUI.start(menu, UDim2.new(0, 128, 0.36, 200), "\u{1FA99}")
+
+-- Guide path: to the Sell Altar when the bag is full, else to the next gate you can afford
+task.spawn(function()
+	local map = workspace:WaitForChild("Map")
+	local altar = map:WaitForChild("SellAltar", 30)
+	while true do
+		local target = nil
+		local shards = ClientState.get("Shards") or 0
+		if altar and shards >= capacity() and capacity() ~= math.huge and not player:GetAttribute("Pass_AutoSell") then
+			target = altar
+		else
+			local zones = ClientState.get("Zones") or {}
+			for i = 2, #Config.Zones do
+				if not zones[i] then
+					if coins() >= Config.Zones[i].Cost then
+						target = map:FindFirstChild("Gate" .. i)
+					end
+					break
+				end
+			end
+		end
+		Guide.set(target, target == altar and Color3.fromRGB(255, 210, 90) or Color3.fromRGB(120, 230, 255), target == altar and "\u{1F4B0}" or "\u{1F513}")
+		task.wait(0.5)
+	end
 end)
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
